@@ -1,0 +1,341 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PoolBot · Shot planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1519;color:#f4f6ef;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:1390px;margin:auto;padding:3vw}header,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin-bottom:28px}h1{font-size:30px;letter-spacing:-1.4px;margin:0}h1 span,.mint{color:#6be6b4}small,p,.legend{color:#a5b7be;font-size:14px;line-height:1.5}p{margin:7px 0 14px}article{display:grid;grid-template-columns:1fr 310px;gap:26px}section{min-width:0}aside,#result{background:#152329;border:1px solid #2b3c42;border-radius:20px;padding:22px}button{background:#203239;color:inherit;border:1px solid #35484f;border-radius:10px;font:inherit;font-weight:600;padding:11px;cursor:pointer}button:hover{border-color:#6be6b4}button[aria-pressed=true]{background:#77e7b9;color:#08251e;border-color:#77e7b9}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.grid button{font-size:14px;padding:10px 0}h3{font-size:16px;margin:22px 0 12px}h3:first-child{margin-top:0}h3 b{color:#77e7b9;margin-right:10px}#face{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 36% 26%,white 10%,#e5e7e2 52%,#8c9da2);padding:24px;margin:12px auto;gap:5px}#face button{border-radius:50%;padding:0;background:#22323920;border:1px solid #24353b44;color:#25353c;font-size:22px}#face button[aria-pressed=true]{background:#08624d;color:white;box-shadow:0 0 0 3px white}svg{width:100%;display:block;user-select:none}svg text{text-anchor:middle;dominant-baseline:central}g[data-ball]{cursor:grab;touch-action:none}g[data-pocket]{cursor:pointer}.legend{justify-content:center;flex-wrap:wrap;gap:20px;margin:12px 0 20px}.legend i{display:inline-block;width:24px;border-top:3px solid;margin:0 7px 4px 0}#result strong{font-size:23px}#result p{margin-bottom:0}footer{margin-top:20px} @media(max-width:850px){article{grid-template-columns:1fr;gap:14px}main{padding:16px}header{margin-bottom:12px}.legend{gap:9px;font-size:12px}aside,#result{padding:16px}h1{font-size:25px}}
+#landing{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}input{accent-color:#77e7b9;width:20px;height:20px;margin:0}#solve{background:#77e7b9;color:#102620;margin-left:auto}button:disabled{cursor:default}#balls text{paint-order:stroke;stroke:#123851;stroke-width:4px;stroke-linejoin:round}#paths text{pointer-events:none}
+#face{position:relative}#face:after{content:"";display:var(--show,none);position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:11px;height:11px;border:2px solid #13202a;background:#ffd573;border-radius:50%;pointer-events:none}
+#meter{margin:18px 5px 0;font-size:14px;font-variant-numeric:tabular-nums}
+#track{position:relative;margin:13px 0 10px;height:12px;border-radius:6px;background:linear-gradient(90deg,#5adca6 25%,#65bafa 25% 50%,#ffc458 50% 75%,#ff766d 75%)}
+#track:before{content:"";position:absolute;inset:0 0 0 var(--pct);background:#0c1519aa;border-radius:0 6px 6px 0}
+#track:after{content:"";position:absolute;left:var(--pct);transform:translateX(-50%);top:-5px;width:5px;height:22px;background:white;box-shadow:0 0 0 2px #13232c;border-radius:4px}
+#meter.pending #track:after{display:none}
+#ticks{display:flex;justify-content:space-between;color:#c1d3dc;font-size:12px}
+#reading{font-size:18px}
+#modes{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0}
+.compare #landing,.compare #meter,.compare .legend:not(#key),body:not(.compare) #key,body:not(.compare) #allShots{display:none}
+#allShots{width:100%;margin-top:16px}
+#matrix{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:5px;margin-top:14px;align-items:center;text-align:center;font-size:14px}
+#matrix button{display:flex;justify-content:center;align-items:center;gap:6px;font-size:14px;padding:5px 2px}
+#matrix button:first-of-type{margin:0}
+#matrix .name{justify-content:start;padding-left:7px}
+.mini{width:24px;height:24px;display:inline-block;position:relative;border-radius:50%;background:radial-gradient(circle at 35% 30%,white 30%,#ccd4d8 74%,#78878f);flex:none}
+.mini:before{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#c41b47;left:var(--x);top:var(--y);transform:translate(-50%,-50%)}
+#key i{width:32px}
+@media(max-width:550px){#matrix button,#matrix{font-size:11px}#matrix button{gap:2px}.mini{width:18px;height:18px}}
+</style>
+<main><header><h1>Pool<span>Bot</span> <small>　Shot planner</small></h1><button id="reset">↺ Reset shot</button></header>
+<article><section><p>Drag the white cue ball and red object ball. Tap a numbered pocket to choose your target.</p>
+<div id="layouts" role="group" aria-label="Table layout" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center"><strong>Layout</strong></div>
+<div id="modes"><label><input type="radio" name="view" id="single" checked>Single shot</label><label><input type="radio" name="view" id="compare">All cue-tip positions</label></div>
+<div id="landing"><label><input type="checkbox" id="pick">Pick cue ball landing</label><small id="hint">Live prediction</small><button hidden id="solve">Submit</button></div>
+<svg viewBox="-6 -6 912 512" id="board" aria-label="Pool table with numbered boxes and six pockets">
+<defs><radialGradient id="felt"><stop stop-color="#399edf"/><stop offset="1" stop-color="#197dbf"/></radialGradient>
+<radialGradient id="white" cx=".35" cy=".28" r=".75"><stop stop-color="white"/><stop offset=".65" stop-color="#f7f6ee"/><stop offset="1" stop-color="#9aaeb4"/></radialGradient><radialGradient id="red" cx=".33" cy=".25" r=".76"><stop stop-color="#ffb5a4"/><stop offset=".3" stop-color="#ff5343"/><stop offset="1" stop-color="#970d20"/></radialGradient><linearGradient id="rail" x2="0" y2="1"><stop stop-color="#43454a"/><stop offset=".1" stop-color="#22262b"/><stop offset=".8" stop-color="#15171a"/><stop offset="1" stop-color="#35373a"/></linearGradient>
+<linearGradient id="rubber" x2="0" y2="1"><stop stop-color="#166394"/><stop offset=".32" stop-color="#409eda"/><stop offset=".8" stop-color="#3195d1"/><stop offset="1" stop-color="#12557d"/></linearGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#ffd573"/></marker>
+<g id="railPart">
+<path d="M-5 71V33Q-5 -5 33 -5H71V34L34 71H-5" fill="#121417" stroke="#515255"/>
+<path d="M75.456 50H430L434 33H62Z" fill="url(#rubber)" stroke="#103f63"/>
+<path d="M75.456 50H430M50 75.456V250" stroke="#092b49" stroke-width="4" opacity=".38"/>
+<path d="M75.456 50H250V33H62Z" transform="matrix(0 1 1 0 0 0)" fill="url(#rubber)" stroke="#103f63"/>
+<path d="M62 33L75.456 50M434 33L430 50M33 62L50 75.456" stroke="#0a4268" stroke-width="2"/>
+</g></defs>
+<rect x="-5" y="-5" width="910" height="510" rx="38" fill="url(#rail)" stroke="#5b6064" stroke-width="2"/>
+<rect x="31" y="31" width="838" height="438" rx="10" fill="url(#felt)"/>
+<use href="#railPart"/><use href="#railPart" transform="translate(900 0) scale(-1 1)"/><use href="#railPart" transform="translate(0 500) scale(1 -1)"/><use href="#railPart" transform="translate(900 500) scale(-1 -1)"/>
+<circle cx="650" cy="250" r="3" fill="#143e61"/>
+<g id="boxes" pointer-events="none"></g><g id="marks"></g><g id="paths" pointer-events="none"></g><g id="holes"></g><g id="balls"></g></svg>
+<div class="legend"><span><i></i>Aim</span><span><i style="color:#ffd573"></i>Object ball</span><span><i style="color:#92ffcd;border-top-style:dashed"></i>Cue ball after impact</span></div>
+<div class="legend" id="key"><span><i style="color:#f8fbff;border-top-style:dotted"></i>Soft 20%</span><span><i style="color:#90ffcd;border-top-width:2px"></i>Medium 50%</span><span><i style="color:#ffad83;border-top-width:6px"></i>Hard 80%</span></div>
+<div id="result" aria-live="polite"></div></section>
+<aside><h3><b>1</b>Target pocket</h3><div class="grid" id="pockets"></div>
+<h3><b>2</b>Cue tip position</h3><div id="face" class="grid"></div><div class="mint" style="text-align:center" id="spin"></div>
+<h3><b>3</b>Shot speed</h3><div class="grid" id="speed"></div>
+<button id="allShots">Show all nine routes</button><div id="meter"><div class="row"><strong id="category"></strong><b id="reading"></b></div>
+<div id="track" role="meter" aria-label="Shot speed" aria-valuemin="0" aria-valuemax="100"></div>
+<div id="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div></aside></article>
+<footer><small>9 ft Pro-Am reference · 100 × 50 in playing surface · 114 × 64 in overall · Estimated mouths of 4½ in at corners and 5 in at sides. Practice estimate for direct shots on an empty table. Speed is relative to the model’s maximum at impact. Soft is below 25%, Medium runs from 25% to below 75%, and Hard starts at 75%. Center assumes stun. Top and bottom change follow and draw. Left and right change cushion rebounds. The model assumes the red ball reaches the pocket and ignores throw, swerve and repeat collisions.</small></footer></main>
+<script>
+const $=id=>document.getElementById(id),board=$('board'),holes=[[50,50],[450,50],[850,50],[50,450],[450,450],[850,450]],names=['Top left','Top middle','Top right','Bottom left','Bottom middle','Bottom right'],tips=['Top left','Top','Top right','Left','Center','Right','Bottom left','Bottom','Bottom right'],speeds=['Soft','Medium','Hard'],quarters=['Top left','Top right','Bottom left','Bottom right']
+let B,sel,drag
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),move=(a,b,k)=>a.map((x,i)=>x+b[i]*k),unit=(a,b)=>b.map((x,i)=>(x-a[i])/dist(a,b)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1],q=([x,y])=>1+Math.floor((x-50)*cols/800)+cols*Math.floor((y-50)*rows/400)
+const circle=([x,y],r,c,extra='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" '+extra+'/>',txt=([x,y],t,size,c)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-weight="600">'+t+'</text>',line=(pts,c,d='')=>'<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+c+'" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+d+'"/>'
+let cols,rows
+const boxName=i=>cols===2?quarters[i-1]:'Row '+(1+Math.floor((i-1)/cols))+', column '+(1+(i-1)%cols)
+function layout(count){
+  cols=count<=4?2:count<=16?4:8
+  rows=count/cols
+  let w=800/cols,h=400/rows,grid=''
+  for(let i=1;i<cols;i++)grid+=line([[50+i*w,50],[50+i*w,450]],'#c4edff55')
+  for(let j=1;j<rows;j++)grid+=line([[50,50+j*h],[850,50+j*h]],'#c4edff55')
+  for(let i=0;i<count;i++)grid+=txt([50+(i%cols+.5)*w,50+(Math.floor(i/cols)+.5)*h],i+1,Math.min(w,h)*.35,'#ffffff38')
+  $('boxes').innerHTML=grid
+  for(let input of $('layouts').querySelectorAll('input'))input.checked=Number(input.value)===count
+}
+for(let count of [4,8,16,32]){
+  let label=document.createElement('label'),input=document.createElement('input')
+  input.type='checkbox';input.value=count;label.append(input,String(count));$('layouts').append(label)
+  input.onchange=()=>{layout(count);if(pick.checked&&ready){updatePath(true);controls()}else position()}
+}
+layout(4)
+for(let i=1;i<8;i++)if(i!==4)for(let y of [15,485])$('marks').innerHTML+=txt([50+i*100,y],'◆',14,'#f6f2df')
+for(let x of [15,885])for(let y of [150,250,350])$('marks').innerHTML+=txt([x,y],'◆',14,'#f6f2df')
+let tipFilter=-1,speedFilter=-1
+const comparing=()=>$('compare').checked
+function selectShots(f=-1,s=-1){tipFilter=f;speedFilter=s;draw()}
+$('compare').onchange=$('single').onchange=()=>{
+  document.body.classList.toggle('compare',comparing())
+  pick.checked=false;tuned=null;selectShots()
+}
+$('allShots').onclick=()=>selectShots()
+function choose(key,i){
+if(comparing()&&key==='face')return selectShots(tipFilter===i?-1:i,speedFilter)
+if(comparing()&&key==='speed')return selectShots(tipFilter,speedFilter===i?-1:i)
+if(key!=="pockets")tuned=null;sel[key]=i;draw()}
+for(let [key,labels,title] of [['pockets',[1,2,3,4,5,6],names],['face',Array.from('↖↑↗←●→↙↓↘'),tips],['speed',speeds,speeds]])labels.forEach((t,i)=>{let b=document.createElement('button');b.textContent=t;b.title=title[i];b.setAttribute('aria-label',key==='pockets'?t+' '+title[i]:title[i]);b.onclick=()=>choose(key,i);$(key).append(b)})
+function message(a,b){$('result').innerHTML='<strong>'+a+'</strong><p>'+b+'</p>'}
+const pick=$('pick'),solve=$('solve')
+let ready=false
+const manualPct=[20,50,80]
+let tuned
+const speedPct=power=>Math.round(Math.sqrt(power/9000)*1000)/10
+const categoryFor=pct=>pct<25?0:pct<75?1:2
+function controls(){
+  let pending=pick.checked&&!ready
+  let pct=tuned?speedPct(tuned.power):manualPct[sel.speed]
+  $('meter').classList.toggle('pending',pending)
+  $('meter').style.setProperty('--pct',(pending?0:pct)+'%')
+  $('category').textContent=pending?'Awaiting shot':speeds[categoryFor(pct)]
+  $('reading').textContent=pending?'—':pct+'%'
+  $('reading').style.color=['#5adca6','#65bafa','#ffc458','#ff766d'][Math.min(3,Math.floor(pct/25))]
+  $('track').setAttribute('aria-hidden',pending)
+  $('track').setAttribute('aria-valuenow',pct)
+  for(let k in sel)Array.from($(k).children).forEach((b,i)=>{
+    b.disabled=pick.checked&&k!=='pockets'
+    if(comparing()&&k!=='pockets'){let f=k==='face'?tipFilter:speedFilter;b.setAttribute('aria-pressed',f<0||i===f);return}
+    b.setAttribute('aria-pressed',i===sel[k]&&(!pending||k==='pockets'))
+  })
+  $('spin').textContent=pending?'Awaiting target':tips[sel.face]
+  $('face').style.setProperty('--show',tuned&&!pending?'block':'none')
+  if(tuned&&!pending){
+    $('face').style.setProperty('--x',(95+47*tuned.x)+'px')
+    $('face').style.setProperty('--y',(95-47*tuned.y)+'px')
+    $('spin').textContent=tuned.description
+  }
+  if(comparing())$('spin').textContent=tipFilter<0?'All nine positions':tips[tipFilter]
+  solve.hidden=!pick.checked
+  $('hint').textContent=pick.checked?(ready?'Target box '+q(B[2])+' · Finish box '+q(tuned.p)+' · '+(tuned.error/8).toFixed(2)+' in away':'Drag the pink target, then submit.'):'Live prediction'
+}
+function position(){
+  ready=false
+  let label=(p,t,offset)=>txt([Math.min(786,Math.max(114,p[0])),p[1]+(p[1]<90?30:p[1]>411?-30:offset)],t,16,'white')
+  $('balls').innerHTML=B.slice(0,2).map((p,i)=>'<g data-ball="'+i+'">'+circle([p[0]+2,p[1]+4],9,'#0005')+circle(p,9,i?'url(#red)':'url(#white)')+circle(p,15,'transparent')+(i?'':label(p,'Starting point',-28))+'</g>').join('')
+  if(pick.checked){
+    let t=B[2]
+    $('balls').innerHTML+='<g data-ball="2">'+circle(t,18,'#ff7eb333','stroke="#ff9ecb" stroke-width="3" stroke-dasharray="5 3"')+circle(t,9,'#ffffff80','stroke="#ff9ecb" stroke-width="2"')+label(t,'Landing target',dist(t,B[0])<145?32:-32)+'</g>'
+    $('paths').innerHTML=''
+    message('Target in box '+q(t)+' · '+boxName(q(t)),'Submit to fine-tune spin and speed. The highlighted tip and speed will give the closest estimated finish without a scratch.')
+  }else updatePath()
+  controls()
+}
+function draw(){position();$('holes').innerHTML=holes.map(([x,y],i)=>{
+let side=x===450,at=[x+(side?0:x===50?-7:7),y+(y===50?-1:1)*(side?20:7)],active=i===sel.pockets
+return '<g data-pocket="'+i+'">'+circle(at,side?17:20,'#040608','stroke="'+(active?'#ffd573':'#0c1117')+'" stroke-width="3"')+txt(at,i+1,17,active?'#ffd573':'#e3e8eb')+circle(at,25,'transparent')+'</g>'
+}).join('')}
+board.onpointerdown=e=>{let h=e.target.closest('[data-pocket]'),b=e.target.closest('[data-ball]');if(h)choose('pockets',+h.dataset.pocket);if(b){drag=+b.dataset.ball;board.setPointerCapture(e.pointerId)}}
+board.onpointermove=e=>{if(drag==null)return;let {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse()),p=[Math.min(841,Math.max(59,x)),Math.min(441,Math.max(59,y))];if((drag===2||dist(p,B[1-drag])>18)&&holes.every(h=>dist(p,h)>21)){B[drag]=p;position()}}
+board.onlostpointercapture=board.onpointercancel=board.onpointerup=()=>drag=null
+function updatePath(reuse=false){
+let [c,o]=B,h=holes[sel.pockets],n=unit(o,h),g=move(o,n,-18),u=unit(c,g),cut=dot(n,u),a=$('paths')
+a.innerHTML=line([o,move(o,n,dist(o,h)*.64),h],'#ffd573').replace('<polyline','<polyline marker-mid="url(#arrow)"')
+if(!(cut>.01)||g[0]<59||g[0]>841||g[1]<59||g[1]>441||holes.some(p=>dist(g,p)<17))return message('No direct shot','Move the white ball behind the red ball relative to the target, or choose a different pocket.')
+// Power is the unobstructed rolling distance in table units. Speed scales as its square root.
+const levels=[240,640,1450],maxPower=9000
+function preset(face,speed,seed=false){
+  let x=face%3-1,y=1-Math.floor(face/3),k=x&&y?.71:1
+  return {x:x*k,y:y*k,power:seed?levels[speed]:maxPower*(manualPct[speed]/100)**2}
+}
+function simulate({x,y,power},trace=false){
+  let px=g[0],py=g[1],vx=u[0]-n[0]*cut,vy=u[1]-n[1]*cut
+  let path=[g],route=[q(g)],rails=[],scratch=-1
+  // Keep the full integration for rebounds and for the final displayed path.
+  for(let i=0;i<9000;i++){
+    if(i<20){vx+=u[0]*y*.43/20;vy+=u[1]*y*.43/20}
+    if(i>=20&&vx*vx+vy*vy<1e-6)break
+    px+=2*vx;py+=2*vy
+    let dx=Math.min(px-50,850-px),dy=Math.min(py-50,450-py)
+    if(dx*dx+dy*dy<324||(Math.abs(px-450)<11&&dy<=9)){
+      scratch=(py<250?0:3)+(px<250?0:px>650?2:1)
+      path.push(holes[scratch]);break
+    }
+    if(px<59||px>841){
+      px=px<59?59:841
+      vy+=Math.sign(vx)*x*.31*Math.sqrt(vx*vx+vy*vy)
+      vx*=-.77;x*=.55
+      rails.push({name:px===59?'Left':'Right',index:path.length,at:[px,py]})
+    }
+    if(py<59||py>441){
+      py=py<59?59:441
+      vx-=Math.sign(vy)*x*.31*Math.sqrt(vx*vx+vy*vy)
+      vy*=-.77;x*=.55
+      rails.push({name:py===59?'Top':'Bottom',index:path.length,at:[px,py]})
+    }
+    if(trace){
+      path.push([px,py]);let box=q([px,py]);if(box!==route.at(-1))route.push(box)
+    }
+    let m=Math.sqrt(vx*vx+vy*vy),k=m?Math.max(0,1-1/(power*m)):0
+    vx*=k;vy*=k
+  }
+  return {p:[px,py],path,route,rails,scratch}
+}
+let start=[q(c)],cross=[]
+for(let j=0;j<2;j++){
+  let count=j?rows:cols
+  for(let i=1;i<count;i++){
+    let t=(50+i*(j?400:800)/count-c[j])/(g[j]-c[j])
+    if(t>0&&t<1)cross.push(t)
+  }
+}
+for(let t of cross.sort((a,b)=>a-b))start.push(q(move(c,move(g,c,-1),t+.000001)))
+if(comparing()){
+  const colors=['#f8fbff','#90ffcd','#ffad83'],shots=[],groups=new Map()
+  let html='<div id="matrix"><b>Tip</b>'+speeds.map(t=>'<b>'+t+'</b>').join(''),overlay=''
+  for(let f=0;f<9;f++){
+    let mini='<span class="mini" style="--x:'+(50+25*(f%3-1))+'%;--y:'+(25+25*Math.floor(f/3))+'%"></span>'
+    html+='<button class="name" data-f="'+f+'" aria-pressed="'+(tipFilter===f)+'">'+mini+tips[f]+'</button>'
+    for(let s=0;s<3;s++){
+      let shot=simulate(preset(f,s),true),scratch=shot.scratch>=0
+      let end=scratch?holes[shot.scratch]:shot.p
+      let label=scratch?'Scratch '+(shot.scratch+1):'Box '+q(end)
+      let visible=(tipFilter<0||tipFilter===f)&&(speedFilter<0||speedFilter===s)
+      html+='<button data-f="'+f+'" data-s="'+s+'" aria-label="'+tips[f]+' '+speeds[s]+' '+label+'" aria-pressed="'+visible+'">'+mini+label+'</button>'
+      if(visible)shots.push({...shot,end,f,s,label})
+    }
+  }
+  // Keep the actual simulated stops. Join each to the remaining rail legs
+  // of the faster shot, matching rail order even when a path crosses itself.
+  let previous,seen=new Set()
+  for(let shot of shots){
+    let {path,s,end,f,scratch}=shot
+    let segment=path
+    if(previous?.f===f){
+      let shared=previous.scratch<0&&previous.rails.every((r,i)=>shot.rails[i]?.name===r.name)
+      if(shared){
+        let next=shot.rails[previous.rails.length]
+        segment=[previous.end,...path.slice(next?.index??path.length-1)]
+      }else{
+        // Different pocket or cushion sequence: keep the branch from the last common rail.
+        let k=0
+        while(k<previous.rails.length&&previous.rails[k].name===shot.rails[k]?.name)k++
+        if(k)segment=[previous.rails[k-1].at,...path.slice(shot.rails[k-1].index+1)]
+        else if(previous.scratch>=0&&previous.scratch===scratch)segment=[]
+      }
+    }
+    previous=shot
+    let id=s+':'+segment.map(pt=>pt.map(Math.round).join(',')).join(';')
+    if(segment.length>1&&!seen.has(id)){
+      seen.add(id)
+      overlay+=line(segment,colors[s],s===0?'1 6':'').replace('stroke-width="3"','stroke-width="'+[3,2,5][s]+'" data-shot="'+f+'-'+s+'"')
+    }
+    if(scratch>=0)continue
+    let key=end.join(',')
+    if(!groups.has(key))groups.set(key,{end,dots:new Set(),rings:new Set()})
+    let group=groups.get(key);group.dots.add(f);group.rings.add(s)
+  }
+  let placed=[c,o,g,...holes],markers='',leaders=''
+  for(let {end,dots,rings} of groups.values()){
+    let at=end
+    // Offset crowded icons only, with a pointer back to the computed finish.
+    if(placed.some(p=>dist(p,end)<25)){
+      search:for(let radius=12;radius<=120;radius+=6)for(let j=0;j<24;j++){
+        let t=j*Math.PI/12,pp=move(end,[Math.cos(t),Math.sin(t)],radius)
+        if(pp[0]>62&&pp[0]<838&&pp[1]>62&&pp[1]<438&&placed.every(p=>dist(p,pp)>26)){
+          at=pp;break search
+        }
+      }
+    }
+    placed.push(at)
+    if(at!==end)leaders+=line([end,at],'#153951').replace('width="3"','width="1.5"')+circle(end,3,'white','stroke="#153951"')
+    markers+=circle(at,10,'url(#white)','stroke="#132838" stroke-width="1"')
+    let r=11
+    for(let speed of rings){markers+=circle(at,r,'none','stroke="'+colors[speed]+'" stroke-width="2"');r+=2.5}
+    for(let f of dots)markers+=circle(move(at,[f%3-1,Math.floor(f/3)-1],5),2,'#ce1545')
+  }
+  overlay+=leaders+markers
+  a.innerHTML+=overlay+line([c,g],'white')+circle(g,9,'none','stroke="white" stroke-width="2"')
+  let first=shots[0],one=shots.length===1
+  let detail=one?'Box path '+[...start,...first.route].filter((x,i,r)=>!i||r[i-1]!==x).join(' → ')+'<br>Rails: '+(first.rails.map(r=>r.name).join(' → ')||'None'):'Red dots show where to strike. A short pointer links a crowded marker to its landing spot. Select a cell to see the individual simulation.'
+  message(one?tips[first.f]+' · '+speeds[first.s]+' · '+first.label:(tipFilter<0?'9 cue-tip routes':tips[tipFilter])+' · '+(speedFilter<0?'Soft → Medium → Hard':speeds[speedFilter])+' · Pocket '+(sel.pockets+1),detail)
+  $('result').insertAdjacentHTML('beforeend',html+'</div>')
+  $('matrix').onclick=e=>{let b=e.target.closest('button');if(b)selectShots(+b.dataset.f,b.dataset.s===undefined?-1:+b.dataset.s)}
+  return
+}
+let best
+if(pick.checked&&!reuse){
+  let seeds=new Map(),winner
+  function test(x,y,power){
+    // Score the same settings the player sees, including rounded speed.
+    x=Math.round(x*500)/500
+    y=Math.round(y*500)/500
+    power=maxPower*(Math.round(Math.sqrt(power/maxPower)*1000)/1000)**2
+    if(x*x+y*y>1.009||power<60||power>maxPower)return
+    let shot=simulate({x,y,power})
+    if(shot.scratch>=0)return
+    let error=dist(shot.p,B[2]),candidate={x,y,power,error}
+    candidate.score=error+(q(shot.p)!==q(B[2])?1e4:0)
+    candidate.rails=shot.rails.length
+    // Among near-identical finishes within a tenth of an inch, prefer fewer cushions.
+    candidate.rank=candidate.score<.8 ? candidate.rails*.05+error*.01 : candidate.score
+    if(!winner||candidate.rank<winner.rank-1e-7)winner=candidate
+    let key=shot.rails.map(r=>r.name).join()+Math.round(y*4)
+    if(!seeds.has(key)||candidate.score<seeds.get(key).score)seeds.set(key,candidate)
+    return candidate
+  }
+  for(let speed=0;speed<3;speed++)for(let face of [4,1,7,3,5,0,2,6,8]){
+    let t=preset(face,speed,true);test(t.x,t.y,t.power)
+  }
+  for(let j=-8;j<=8;j++)for(let i of [0,-1,1,-2,2,-3,3,-4,4]){
+    for(let step=1;step<=25;step++)test(i/4,j/8,60+(maxPower-60)*(step/25)**2)
+  }
+  if(!winner)return message('No safe shot found','Change the pocket or ball positions.')
+  // Refine distinct rebound routes around the best grid samples.
+  for(let seed of [...seeds.values()].sort((a,b)=>a.score-b.score).slice(0,12)){
+    for(let k=1;k>=1/512;k/=2){
+      let base=seed
+      for(let dx of [0,-1,1])for(let dy of [0,-1,1])for(let dp of [0,-1,1]){
+        let t=test(base.x+dx*k/4,base.y+dy*k/8,base.power+dp*k*Math.sqrt(base.power)*6)
+        if(t&&t.score<seed.score)seed=t
+      }
+    }
+  }
+  tuned=winner;tuned.p=simulate(tuned).p
+  let {x,y,power}=winner
+  let axis=z=>Math.abs(z)<.12?0:Math.sign(z)
+  sel.face=4+axis(x)-3*axis(y);sel.speed=categoryFor(speedPct(power))
+  let offset=z=>Math.round(Math.abs(z)*500)/10
+  tuned.description=[offset(x)?offset(x)+'% '+(x<0?'left':'right'):'',offset(y)?offset(y)+'% '+(y<0?'below':'above'):''].filter(Boolean).join(', ')||'Center'
+  tuned.description+=' · '+speeds[sel.speed]+' '+speedPct(power)+'%'
+  ready=true
+}
+best=simulate(tuned||preset(sel.face,sel.speed),true)
+if(pick.checked)best.error=dist(best.p,B[2])
+let {p,path,route,rails,scratch}=best
+let cyan='#92ffcd'
+if(scratch>=0)p=holes[scratch]
+a.innerHTML+=line([c,g],'white')+circle(g,9,'none','stroke="white" stroke-width="2"')+line(path,cyan,'8 6')+circle(p,14,'none','stroke="'+cyan+'" stroke-width="3"')+circle(p,5,cyan)
+let seq=[...start,...route].filter((x,i,r)=>!i||r[i-1]!==x)
+rails.forEach(({at},i)=>a.innerHTML+=circle(at,10,cyan)+txt(at,i+1,14,'#102620'))
+let summary=(tuned?tuned.description:tips[sel.face]+' · '+speeds[sel.speed])+' · Pocket '+(sel.pockets+1)
+let result=scratch>=0?'Scratch in pocket '+(scratch+1):'Estimated finish in box '+q(p)+' · '+boxName(q(p))
+let directions=rails.length?'Rails in order: '+rails.map(r=>r.name).join(' → '):'No rail contact'
+if(tuned)directions+='<br>Gold dot on cue ball · '+tuned.description+' (offsets as % of radius)'
+let gap=pick.checked?' · '+(best.error<0.8?'under 0.1':(best.error/8).toFixed(1))+' in from target':''
+message(pick.checked?(q(p)!==q(B[2])?'Finish outside target box · ':best.error>18?'Closest estimate misses target · ':'Closest shot · ')+summary:result,(pick.checked?result+gap:summary)+'<br>Box path '+seq.join(' → ')+' · '+directions+'<br>Aim at the white ring. The mint circle marks the estimated finish.')
+}
+pick.onchange=position
+solve.onclick=()=>{ready=false;tuned=null;updatePath();controls()}
+function reset(){$("single").checked=true;document.body.classList.remove("compare");tuned=null;pick.checked=false;B=[[342,389],[135,194],[244,310]];sel={pockets:0,face:4,speed:1};draw()}
+$('reset').onclick=reset;reset()
+if(typeof location!=='undefined'&&location.pathname.endsWith('/Box2.html')){
+  B[2]=[545.5,141.5];pick.checked=true;draw();solve.click()
+}
+</script></html>
